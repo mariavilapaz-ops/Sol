@@ -1,0 +1,1618 @@
+@font-face {
+  font-family: "Optima";
+  src: url("assets/fonts/Optima-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Montserrat";
+  src: url("assets/fonts/Montserrat-VariableFont_wght.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Montserrat";
+  src: url("assets/fonts/Montserrat-Italic-VariableFont_wght.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --ivory: #fdfcf9;
+  --ivory-2: #f3f1ee;
+  --ink: #272625;
+  --gray-1: #484746;
+  --gray-2: #646363;
+  --gray-3: #aeadab;
+  --gold: #c48640;
+  --chat-max-width: 390px;
+  --page-gutter: clamp(18px, calc((min(100vw, 480px) - 330px) / 2), 40px);
+  --layout-width: min(100%, 480px);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+* { box-sizing: border-box; }
+html, body {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: pan-x pan-y;
+}
+body { background: var(--ivory); color: var(--ink); -webkit-font-smoothing: antialiased; }
+button, textarea, [contenteditable="true"] { font: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: default; }
+[hidden] { display: none !important; }
+
+.app-shell {
+  position: fixed;
+  left: 0;
+  right: 0;
+  width: 100%;
+  max-width: none;
+  top: 0;
+  bottom: auto;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  height: var(--app-layout-height, 100%);
+  min-height: 0;
+  transform: translate3d(0, var(--visual-pan-y, 0px), 0);
+  will-change: transform;
+  margin: 0;
+  overflow: hidden;
+  background: var(--ivory);
+  isolation: isolate;
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--ivory);
+}
+
+/* Cross-fade de filtro de edad a chat; las pantallas siguen ocupando el mismo marco. */
+.age-screen.is-leaving,
+.chat-screen.is-entering-screen {
+  will-change: opacity;
+}
+
+.loading-screen {
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+}
+.loading-screen.is-visible { opacity: 1; pointer-events: auto; }
+.loading-logo { position: absolute; top: 70.38%; left: 0; right: 0; bottom: auto; display: block; width: 163px; height: 96px; margin-inline: auto; object-fit: contain; transform: none; image-rendering: -webkit-optimize-contrast; shape-rendering: geometricPrecision; }
+.blank-screen { background: var(--ivory); }
+
+.age-screen { padding-top: var(--safe-top); }
+.age-isotype {
+  position: absolute;
+  top: calc(48px + var(--safe-top));
+  right: var(--page-gutter);
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+}
+.age-copy {
+  position: absolute;
+  top: var(--age-copy-top, 593px);
+  left: var(--page-gutter);
+  right: var(--page-gutter);
+  width: auto;
+}
+.age-copy h1 {
+  width: 100%;
+  max-width: 340px;
+  margin: 0 0 15px;
+  color: var(--ink);
+  font-family: "Montserrat", sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.age-copy p {
+  width: 100%;
+  margin: 0;
+  color: var(--gray-1);
+  font-family: "Optima", serif;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 22px;
+}
+.continue-button {
+  position: absolute;
+  right: var(--page-gutter);
+  top: var(--age-button-top, 768px);
+  bottom: auto;
+  left: var(--page-gutter);
+  width: auto;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.continue-button img { display: block; width: 100%; height: 48px; object-fit: fill; }
+.continue-button:active { opacity: .82; }
+
+.chat-screen {
+  --composer-height: 48px;
+  --composer-bottom: calc(28px + var(--safe-bottom));
+  --quick-actions-space: 48px;
+  --chat-header-height: 102px;
+  --messages-top-space: 44px;
+  --chat-gutter: var(--page-gutter);
+  --more-menu-left: var(--chat-gutter);
+}
+.chat-header { position: absolute; z-index: 2; inset: 0 0 auto; height: calc(var(--chat-header-height) + var(--safe-top)); pointer-events: none; }
+.header-menu {
+  position: absolute;
+  top: calc(69px + var(--safe-top));
+  left: var(--chat-gutter);
+  width: 24px;
+  height: 15px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: auto;
+}
+.header-menu img { display: block; width: 24px; height: 15px; }
+.chat-isotype {
+  position: absolute;
+  top: calc(48px + var(--safe-top));
+  right: var(--chat-gutter);
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+}
+
+.messages {
+  position: absolute;
+  touch-action: pan-y;
+  top: calc(118px + var(--safe-top));
+  left: var(--chat-gutter);
+  right: var(--chat-gutter);
+  width: auto;
+  bottom: calc(var(--composer-bottom) + var(--composer-height) + var(--quick-actions-space));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  /* La franja superior está fuera del scrollport, por lo que permanece fija. */
+  padding: 0 0 30px;
+  scroll-padding-top: 0;
+  scroll-behavior: smooth;
+}
+.messages::-webkit-scrollbar { display: none; }
+.message-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; min-height: 100%; }
+.brand-message {
+  width: 280px;
+  margin: 0;
+  color: var(--ink);
+  font-family: "Montserrat", sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.message { max-width: 100%; overflow-wrap: anywhere; }
+.message p {
+  margin: 0;
+  color: var(--gray-1);
+  font-family: "Optima", serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+.assistant-message { width: 100%; }
+.user-message {
+  align-self: flex-end;
+  width: fit-content;
+  max-width: 210px;
+  padding: 7px 10px 7px 12px;
+  background: #646363;
+  border-radius: 17px 0 17px 17px;
+}
+.user-message p { color: #fff; }
+.assistant-message strong { font-weight: 700; }
+.message.is-entering { animation: message-enter .18s ease-out both; }
+@keyframes message-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+.quick-actions {
+  position: absolute;
+  z-index: 3;
+  left: var(--chat-gutter);
+  right: auto;
+  bottom: calc(var(--composer-bottom) + var(--composer-height) + 18px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 288px;
+  height: 30px;
+  transition: opacity .45s ease-out, transform .45s ease-out;
+}
+.quick-actions.is-hidden { opacity: 0; transform: translateY(4px); pointer-events: none; }
+.quick-button {
+  display: block;
+  flex: 0 0 auto;
+  width: auto;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  line-height: 0;
+  transition: opacity .1s linear;
+}
+.quick-button img { display: block; width: auto; height: 30px; max-width: none; object-fit: contain; }
+.quick-button:active { opacity: .72; }
+.quick-maridaje { width: 87px; }
+.quick-presupuesto { width: 90px; }
+.quick-ocasion { width: 87px; }
+
+.composer {
+  position: absolute;
+  z-index: 4;
+  left: var(--chat-gutter);
+  right: var(--chat-gutter);
+  bottom: var(--composer-bottom);
+  margin-inline: 0;
+  display: block;
+  width: auto;
+  min-height: var(--composer-min-height, 48px);
+  height: var(--composer-height);
+  padding: 0;
+  border: 0;
+  border-radius: 17px 0 17px 0;
+  background: transparent;
+  isolation: isolate;
+  transition:
+    width .42s cubic-bezier(.22,1,.36,1),
+    height .42s cubic-bezier(.22,1,.36,1),
+    bottom .42s cubic-bezier(.22,1,.36,1);
+  will-change: width, height;
+}
+/* El fondo y el trazo comparten una única capa ligada al alto del formulario.
+   Así no se rasterizan ni transicionan por separado durante el crecimiento. */
+.composer::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  border: 1.5px solid var(--gray-3);
+  border-radius: inherit;
+  background: var(--ivory);
+  pointer-events: none;
+}
+.composer > * { z-index: 1; }
+.composer.has-content {
+  width: auto;
+}
+.composer.is-multiline {
+  height: var(--composer-height);
+}
+.composer-more {
+  position: absolute;
+  left: 8.5px;
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transition: top .22s cubic-bezier(.2,.8,.2,1), bottom .22s cubic-bezier(.2,.8,.2,1), transform .22s cubic-bezier(.2,.8,.2,1);
+}
+.composer-more img { display: block; width: 20px; height: 20px; }
+.composer .composer-editor {
+  position: absolute;
+  top: 50%;
+  right: 52px;
+  left: 41.25px;
+  transform: translateY(-50%);
+  display: block;
+  width: auto;
+  min-width: 0;
+  max-height: 88px;
+  min-height: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  resize: none;
+  overflow-y: hidden;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--gray-2);
+  font-family: "Optima", serif;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 22px;
+  text-align: left;
+  transition:
+    top .34s cubic-bezier(.22,1,.36,1),
+    transform .34s cubic-bezier(.22,1,.36,1),
+    left .34s cubic-bezier(.22,1,.36,1),
+    right .34s cubic-bezier(.22,1,.36,1),
+    height .34s cubic-bezier(.22,1,.36,1);
+}
+.composer .composer-editor:empty::before { content: attr(data-placeholder); color: var(--gray-2); opacity: 1; pointer-events: none; }
+.composer .composer-editor { white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.composer.is-multiline .composer-editor {
+  top: 14px;
+  right: 12.5px;
+  left: 17.5px;
+  bottom: auto;
+  transform: none;
+  height: var(--composer-text-height, 44px);
+  max-height: var(--composer-text-max, 88px);
+  padding: 0 0 2px;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.composer.is-multiline .composer-editor::-webkit-scrollbar { display: none; }
+.composer.is-multiline .composer-editor {
+  transition: height .42s cubic-bezier(.22,1,.36,1), top .42s cubic-bezier(.22,1,.36,1), transform .42s cubic-bezier(.22,1,.36,1), left .42s cubic-bezier(.22,1,.36,1), right .42s cubic-bezier(.22,1,.36,1);
+}
+.composer.is-multiline .composer-more {
+  top: auto;
+  bottom: 12px;
+  transform: none;
+  height: 24px;
+}
+.composer.is-multiline .send-button {
+  top: auto;
+  bottom: 6px;
+  transform: none;
+}
+.composer .send-button {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  bottom: auto;
+  transform: translateY(-50%);
+}
+.send-button {
+  display: block;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  opacity: 1;
+  transition: opacity .1s linear;
+}
+.send-button img { display: block; width: 36px; height: 36px; }
+.send-button:disabled { opacity: .42; }
+.send-button:not(:disabled):active { opacity: .72; }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+@media (max-width: 350px) {
+  .age-copy { left: var(--page-gutter); right: var(--page-gutter); width: auto; }
+  .continue-button { right: var(--page-gutter); left: var(--page-gutter); width: auto; }
+  .age-isotype, .chat-isotype { right: var(--page-gutter); }
+  .header-menu { left: var(--page-gutter); }
+  .messages { left: var(--chat-gutter); right: var(--chat-gutter); width: auto; }
+  .quick-actions { left: var(--chat-gutter); transform-origin: left bottom; }
+  .quick-actions.is-hidden { transform: translateY(4px); }
+  .composer { width: auto; }
+  .composer.has-content { width: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+
+/* Menú Más · recuadro opaco, con contorno y por encima de las preguntas rápidas */
+.more-menu {
+  position: absolute;
+  z-index: 9;
+  left: var(--more-menu-left);
+  bottom: calc(var(--composer-bottom) + var(--composer-height) + 16px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 189px;
+  height: 84px;
+  padding: 14px 8px 13px;
+  border: 1.5px solid #aeadab;
+  border-radius: 17px 0 0 0;
+  background: #fdfcf9;
+  box-shadow: 0 2px 3px rgba(39, 38, 37, .04);
+}
+.more-menu[hidden] { display: none !important; }
+.more-option {
+  display: flex;
+  align-items: center;
+  width: 100px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  line-height: 0;
+}
+.more-option img { display: block; width: 100px; height: 21px; object-fit: contain; }
+.more-divider {
+  position: absolute;
+  top: 42px;
+  left: 8px;
+  width: 172.5px;
+  height: 1px;
+  background: #aeadab;
+}
+
+/* Menú de accesibilidad · frame completo 390 × 844 de Figma (341:22) */
+.accessibility-panel {
+  position: absolute;
+  z-index: 12;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: #fdfcf9;
+  transform: translateX(-100%);
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 1s cubic-bezier(.34,1.56,.64,1), visibility 0s linear 1s;
+  will-change: transform;
+}
+.accessibility-panel.is-open {
+  transform: translateX(0);
+  visibility: visible;
+  pointer-events: auto;
+  transition: transform 1s cubic-bezier(.34,1.56,.64,1), visibility 0s;
+}
+.accessibility-panel.is-closing {
+  transform: translateX(-100%);
+  visibility: visible;
+  pointer-events: none;
+  transition: transform 1s cubic-bezier(.34,1.56,.64,1), visibility 0s;
+}
+.accessibility-heading {
+  position: absolute;
+  top: calc(100% - 262px);
+  right: max(24px, calc((100% - 330px) / 2));
+  left: max(24px, calc((100% - 330px) / 2));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 21px;
+}
+.accessibility-heading h2 {
+  margin: 0;
+  color: #272625;
+  font-family: "Montserrat", sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.accessibility-close {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.accessibility-close img {
+  display: block;
+  width: 21px;
+  height: 21px;
+  /* V14: flecha volcada horizontalmente (apunta a la izquierda). */
+  transform: scaleX(-1) rotate(90deg) !important;
+  transform-origin: center;
+}
+.accessibility-group {
+  position: absolute;
+  right: max(24px, calc((100% - 330px) / 2));
+  left: max(24px, calc((100% - 330px) / 2));
+  width: min(330px, calc(100% - 48px));
+}
+.size-group { top: calc(100% - 205px); }
+.dictation-group { top: calc(100% - 103px); }
+.accessibility-group h3 {
+  margin: 0 0 7px;
+  color: #484746;
+  font-family: "Optima", serif;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 20px;
+}
+.segmented-options {
+  display: flex;
+  width: 100%;
+  height: 48px;
+  gap: 18px;
+}
+.accessibility-choice {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 48px;
+  padding: 0;
+  border: 1.3px solid #aeadab;
+  background: #fdfcf9;
+  color: #aeadab;
+  font-family: "Montserrat", sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.accessibility-choice.is-standard { border-radius: 17px 0 0 0; }
+.accessibility-choice.is-large { border-radius: 0 0 17px 0; }
+.accessibility-choice.is-selected {
+  border-color: #aeadab;
+  background: #aeadab;
+  color: #fff;
+}
+.accessibility-choice:active { opacity: .78; }
+
+/* Mensaje_Dictado de Figma (341:39): SVG original 330 × 36, opacidad completa. */
+.dictation-message {
+  position: absolute;
+  z-index: 20;
+  top: calc(var(--safe-top) + 72px);
+  left: max(24px, calc((100% - 330px) / 2));
+  display: block;
+  width: min(330px, calc(100% - 48px));
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  opacity: 1;
+  pointer-events: none;
+  line-height: 0;
+}
+.dictation-message img {
+  display: block;
+  width: 100%;
+  height: auto;
+  opacity: 1;
+}
+.dictation-message.is-visible {
+  animation: dictation-dissolve .5s ease-out both;
+}
+.dictation-message.is-hiding {
+  animation: dictation-dissolve-out .5s ease-out both;
+}
+@keyframes dictation-dissolve {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes dictation-dissolve-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* Variante Grande · corresponde a la Página 2 de Figma, no a un zoom global */
+.chat-screen.is-large { --composer-height: 54px; --quick-actions-space: 54px; }
+.chat-screen.is-large .brand-message {
+  width: 330px;
+  font-size: 20px;
+  line-height: 24px;
+}
+.chat-screen.is-large .message-stack { gap: 20px; }
+.chat-screen.is-large .message p {
+  font-size: 20px;
+  line-height: 26px;
+}
+.chat-screen.is-large .user-message {
+  width: fit-content;
+  max-width: 268px;
+  padding: 10px 15px 10px 17px;
+  border-radius: 17px 0 17px 17px;
+}
+.chat-screen.is-large .user-message p { font-size: 18px; line-height: 24px; }
+.chat-screen.is-large .composer { --composer-min-height: 54px; min-height: 54px; height: var(--composer-height); }
+.chat-screen.is-large .composer .composer-editor {
+  top: 15.5px;
+  left: 46.5px;
+  right: 60px;
+  font-size: 20px;
+  line-height: 26px;
+  max-height: 104px;
+  height: 26px;
+}
+.chat-screen.is-large .composer.is-multiline .composer-editor {
+  top: 15px;
+  left: 17.5px;
+  right: 12.5px;
+  bottom: auto;
+  height: var(--composer-text-height, 52px);
+  max-height: var(--composer-text-max, 104px);
+  padding: 0 0 2px;
+}
+.chat-screen.is-large .composer.is-multiline {
+  height: var(--composer-height);
+}
+.chat-screen.is-large .composer-more { width: 23px; height: 24px; }
+.chat-screen.is-large .composer-more img { width: 23px; height: 22px; }
+.chat-screen.is-large .send-button,
+.chat-screen.is-large .send-button img { width: 42px; height: 42px; flex-basis: 42px; }
+.chat-screen.is-large .quick-actions {
+  width: 282px;
+  height: 36px;
+}
+.chat-screen.is-large .quick-button { height: 36px; }
+.chat-screen.is-large .quick-button img { height: 36px; }
+.chat-screen.is-large .quick-maridaje,
+.chat-screen.is-large .quick-ocasion { width: 78px; }
+.chat-screen.is-large .quick-presupuesto { width: 102px; }
+.chat-screen.is-large .header-menu { width: 29px; height: 19px; }
+.chat-screen.is-large .header-menu img { width: 29px; height: 19px; }
+.chat-screen.is-large .accessibility-choice { font-size: calc(14px + 2pt); line-height: 18px; }
+
+@media (max-width: 389px) {
+  .accessibility-heading { right: 24px; left: 24px; }
+  .accessibility-group { right: 24px; left: 24px; width: calc(100% - 48px); }
+  .segmented-options { width: 100%; gap: 12px; }
+}
+
+
+
+/* Estado compacto: los tres controles comparten el centro geométrico del composer. */
+.chat-screen .composer.is-compact .composer-editor {
+  top: 50%;
+  transform: translateY(-50%);
+}
+.chat-screen .composer.is-compact .composer-more {
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+}
+.chat-screen .composer.is-compact .send-button {
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+}
+/* La variante Grande conserva el mismo eje central, con sus dimensiones propias. */
+.chat-screen.is-large .composer.is-compact .composer-more { height: 24px; }
+
+/* Smart Animate · cambio Estándar/Grande, 0,4 s */
+.chat-screen.is-text-transitioning .brand-message,
+.chat-screen.is-text-transitioning .message p,
+.chat-screen.is-text-transitioning .composer .composer-editor,
+.chat-screen.is-text-transitioning .accessibility-choice {
+  transition: font-size .4s ease, line-height .4s ease;
+}
+
+@media (min-width: 430px) {
+  .quick-actions { left: var(--chat-gutter); }
+}
+
+@media (max-height: 620px) {
+  .accessibility-heading { top: auto; bottom: 216px; }
+  .size-group { top: auto; bottom: 130px; }
+  .dictation-group { top: auto; bottom: 28px; }
+}
+
+
+/* Mobile viewport and gesture handling: preserve vertical chat scrolling without browser zoom gestures. */
+button, .composer, .composer .composer-editor {
+  touch-action: manipulation;
+}
+.composer .composer-editor {
+  min-width: 0;
+  font-size: max(16px, 1rem);
+  -webkit-text-size-adjust: 100%;
+}
+.chat-screen.is-large .composer .composer-editor {
+  font-size: max(20px, 1.25rem);
+}
+
+
+/* Teclado nativo: espacio constante sobre el teclado y respeto por el área segura. */
+.composer .composer-editor { caret-color: var(--gray-2); }
+.chat-screen {
+  --composer-keyboard-gap: 12px;
+}
+.chat-screen .composer {
+  scroll-margin-bottom: var(--composer-keyboard-gap);
+}
+@supports (height: 100dvh) {
+  .app-shell { min-height: 0; }
+}
+@media (max-width: 360px) {
+  .chat-screen { --chat-gutter: var(--page-gutter); }
+}
+@media (min-width: 600px) {
+  .app-shell { max-width: 480px; left: 50%; right: auto; transform: translate3d(-50%, var(--visual-pan-y, 0px), 0); }
+}
+
+
+/* Retícula compartida: filtro de edad, cabecera, conversación y compositor. */
+.age-isotype,
+.chat-isotype { object-fit: contain; }
+.age-copy,
+.continue-button,
+.header-menu,
+.messages,
+.quick-actions,
+.composer { --surface-gutter: var(--page-gutter); }
+
+/* El historial comienza 16px después del límite inferior del imagotipo.
+   El padding forma parte del área desplazable, por lo que nunca invade el isotipo. */
+.messages {
+  padding-top: 16px;
+  scroll-padding-top: 16px;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+}
+
+/* Evita gestos de zoom del navegador sin interferir con el scroll del historial. */
+html, body, .app-shell, .screen, button, .composer, .composer .composer-editor {
+  touch-action: pan-x pan-y;
+}
+
+.composer .composer-editor {
+  min-height: 22px;
+  font-size: max(16px, 1rem);
+  caret-color: var(--gray-2);
+  -webkit-text-size-adjust: 100%;
+}
+.composer.is-multiline .composer-editor { overflow-wrap: anywhere; }
+
+
+/* El scrollport inicia a 118px: isotipo termina a 102px + franja fija de 16px.
+   Como el espacio queda fuera del scrollport, ningún mensaje puede invadirlo. */
+.messages { padding-top: 0; scroll-padding-top: 0; }
+.message-stack { scroll-margin-top: 0; }
+
+
+
+/* Menú +: la caja no cambia de tamaño; solo escala la tipografía de las opciones. */
+.more-option {
+  width: 118px;
+  height: 22px;
+  gap: 8px;
+  overflow: visible;
+}
+.more-option img {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+.more-option .more-option-label {
+  color: var(--gray-2);
+  font-family: "Montserrat", sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.chat-screen.is-large .more-option .more-option-label {
+  font-size: calc(14px + 2pt);
+  line-height: 18px;
+}
+.chat-screen.is-large .accessibility-choice {
+  font-size: calc(14px + 2pt);
+  line-height: 18px;
+}
+
+
+/* Menú + · modo Grande: escala proporcional de iconos y marco más holgado.
+   El padding y los márgenes internos del modo estándar se conservan. */
+.chat-screen.is-large .more-menu {
+  height: 92px;
+  padding: 14px 8px 13px;
+}
+.chat-screen.is-large .more-option {
+  height: 24px;
+}
+.chat-screen.is-large .more-option img {
+  flex-basis: 24px;
+  width: 24px;
+  height: 24px;
+}
+.chat-screen.is-large .more-divider {
+  top: 46px;
+}
+
+
+/* V6 · retícula única para filtro de edad y compositor del chat. */
+:root {
+  --content-gutter: clamp(18px, calc((min(100vw, 480px) - 330px) / 2), 40px);
+  --page-gutter: var(--content-gutter);
+}
+.age-copy,
+.continue-button,
+.composer {
+  left: var(--content-gutter) !important;
+  right: var(--content-gutter) !important;
+  width: auto !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+.continue-button {
+  padding: 0 !important;
+}
+.continue-button img {
+  display: block;
+  width: 100%;
+  height: 48px;
+  max-width: none;
+  object-fit: fill;
+}
+
+/* V6 · no trasladar ni animar el shell ni los elementos de cabecera.
+   El centrado de escritorio se realiza solo en el eje X. */
+.app-shell {
+  transform: none !important;
+  will-change: auto !important;
+}
+.chat-isotype,
+.age-isotype,
+.header-menu,
+.chat-header {
+  animation: none !important;
+  transition: none !important;
+  translate: none !important;
+}
+.chat-isotype,
+.age-isotype,
+.header-menu {
+  transform: none !important;
+  will-change: auto !important;
+}
+@media (min-width: 600px) {
+  .app-shell {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%) !important;
+  }
+}
+
+
+/* V7 · marco global fijo: solo los scrollports internos pueden desplazarse. */
+html,
+body {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+.app-shell {
+  position: fixed !important;
+  inset: 0 auto auto 0 !important;
+  width: 100% !important;
+  height: var(--app-layout-height, 100%) !important;
+  min-height: 0 !important;
+  max-height: var(--app-layout-height, 100%) !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  transform: none !important;
+  translate: none !important;
+  will-change: auto !important;
+}
+
+/* Retícula horizontal única. El botón usa la misma caja real que el compositor. */
+.age-screen .age-copy,
+.age-screen .continue-button,
+.chat-screen .composer {
+  box-sizing: border-box !important;
+  left: var(--content-gutter) !important;
+  right: var(--content-gutter) !important;
+  width: auto !important;
+  max-width: none !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+.age-screen .continue-button {
+  display: block !important;
+  padding: 0 !important;
+}
+.age-screen .continue-button img {
+  display: block !important;
+  width: 100% !important;
+  height: 48px !important;
+  max-width: none !important;
+  margin: 0 !important;
+  object-fit: fill !important;
+}
+
+/* En modo Grande, Accesibilidad aumenta solo +1 pt.
+   Se conserva el escalado independiente del menú +. */
+.chat-screen.is-large .accessibility-choice {
+  font-size: calc(14px + 1pt) !important;
+  line-height: 18px !important;
+}
+
+@media (min-width: 600px) {
+  .app-shell {
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+  }
+}
+
+
+/* V8 · una sola retícula real compartida por el filtro de edad y el chat. */
+:root {
+  --content-gutter: clamp(18px, calc((min(100vw, 480px) - 330px) / 2), 40px);
+  --page-gutter: var(--content-gutter);
+}
+.app-shell {
+  width: min(100vw, 480px) !important;
+  max-width: 480px !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+}
+.age-screen,
+.chat-screen {
+  width: 100% !important;
+  max-width: none !important;
+}
+.age-screen .age-copy,
+.age-screen .continue-button,
+.chat-screen .composer {
+  position: absolute !important;
+  left: var(--content-gutter) !important;
+  right: var(--content-gutter) !important;
+  width: auto !important;
+  max-width: none !important;
+  margin-inline: 0 !important;
+  box-sizing: border-box !important;
+}
+.age-screen .continue-button {
+  padding: 0 !important;
+}
+.age-screen .continue-button img {
+  display: block !important;
+  width: 100% !important;
+  height: 48px !important;
+  max-width: none !important;
+  margin: 0 !important;
+  object-fit: fill !important;
+}
+.chat-screen {
+  --chat-gutter: var(--content-gutter) !important;
+}
+
+/* V8 · menú + en modo Grande: iconos al mismo ancho que el botón + (23 px).
+   Se conserva el padding interno estándar; el marco gana altura para dar holgura. */
+.chat-screen.is-large .more-menu {
+  height: 96px !important;
+  padding: 14px 8px 13px !important;
+}
+.chat-screen.is-large .more-option {
+  height: 24px !important;
+  gap: 8px !important;
+  align-items: center !important;
+}
+.chat-screen.is-large .more-option img {
+  display: block !important;
+  flex: 0 0 23px !important;
+  width: 23px !important;
+  height: auto !important;
+  max-width: 23px !important;
+  max-height: 23px !important;
+  object-fit: contain !important;
+}
+.chat-screen.is-large .more-option .more-option-label {
+  font-size: calc(14px + 2pt) !important;
+  line-height: 20px !important;
+}
+.chat-screen.is-large .more-divider {
+  top: 48px !important;
+}
+
+/* Se conserva el incremento de +1 pt del menú de accesibilidad. */
+.chat-screen.is-large .accessibility-choice {
+  font-size: calc(14px + 1pt) !important;
+  line-height: 18px !important;
+}
+
+
+/* V9 — layout de viewport fijo: el historial es el único scroll vertical. */
+html,
+body {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+body {
+  touch-action: pan-x pan-y !important;
+}
+#app.app-shell {
+  position: fixed !important;
+  inset: 0 !important;
+  width: min(100vw, 480px) !important;
+  height: var(--app-layout-height, 100%) !important;
+  min-height: 0 !important;
+  max-height: var(--app-layout-height, 100%) !important;
+  margin: 0 auto !important;
+  overflow: hidden !important;
+  transform: none !important;
+  translate: none !important;
+  will-change: auto !important;
+  contain: layout paint size;
+}
+@media (min-width: 600px) {
+  #app.app-shell {
+    left: 50% !important;
+    right: auto !important;
+    margin-left: 0 !important;
+    transform: translateX(-50%) !important;
+  }
+}
+#app > .screen {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  overflow: hidden !important;
+}
+#chat-screen {
+  --chat-gutter: var(--content-gutter) !important;
+  --composer-plus-size: 20px;
+}
+#messages {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y !important;
+}
+#composer-form {
+  left: var(--content-gutter) !important;
+  right: var(--content-gutter) !important;
+  width: auto !important;
+  transform: none !important;
+  transition: bottom .18s ease-out, height .34s cubic-bezier(.22,1,.36,1) !important;
+}
+#quick-actions {
+  left: var(--content-gutter) !important;
+  transition: bottom .18s ease-out, opacity .25s ease-out !important;
+}
+
+/* La retícula del filtro de edad coincide geométricamente con el compositor. */
+#age-screen .age-copy,
+#age-screen #continue-button {
+  left: var(--content-gutter) !important;
+  right: var(--content-gutter) !important;
+  width: auto !important;
+  max-width: none !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  box-sizing: border-box !important;
+}
+#age-screen .age-copy h1,
+#age-screen .age-copy p {
+  width: 100% !important;
+  max-width: none !important;
+}
+#age-screen #continue-button {
+  padding: 0 !important;
+}
+#age-screen #continue-button img {
+  display: block !important;
+  width: 100% !important;
+  height: 48px !important;
+  object-fit: fill !important;
+}
+
+/* Menú +: iconos nuevos al tamaño exacto del control +.
+   El texto comienza en la misma coordenada horizontal que "Preguntar a Sol". */
+#chat-screen {
+  --more-icon-size: var(--composer-plus-size);
+  --more-label-offset: 41.25px;
+}
+#more-menu {
+  width: 189px !important;
+  height: 84px !important;
+  padding: 14px 8px 13px !important;
+  justify-content: space-between !important;
+}
+#more-menu .more-option {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  width: 100% !important;
+  height: 20px !important;
+  min-height: 20px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: calc(var(--more-label-offset) - 9.5px - var(--more-icon-size)) !important;
+  line-height: 1 !important;
+  overflow: visible !important;
+}
+#more-menu .more-option img {
+  display: block !important;
+  flex: 0 0 var(--more-icon-size) !important;
+  width: var(--more-icon-size) !important;
+  height: var(--more-icon-size) !important;
+  max-width: var(--more-icon-size) !important;
+  max-height: var(--more-icon-size) !important;
+  object-fit: contain !important;
+}
+#more-menu .more-option-label {
+  display: inline-block !important;
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  white-space: nowrap !important;
+  line-height: 18px !important;
+}
+#more-menu .more-divider {
+  left: 8px !important;
+  right: 8px !important;
+  width: auto !important;
+  top: 42px !important;
+}
+
+/* Grande: iconos = botón + de 23 px; texto de accesibilidad sigue en +1 pt.
+   El marco aumenta en alto, pero conserva el padding estándar del menú. */
+#chat-screen.is-large {
+  --composer-plus-size: 23px;
+  --more-icon-size: 23px;
+}
+#chat-screen.is-large #composer-form .composer-more,
+#chat-screen.is-large #composer-form .composer-more img {
+  width: 23px !important;
+}
+#chat-screen.is-large #composer-form .composer-more {
+  height: 24px !important;
+}
+#chat-screen.is-large #composer-form .composer-more img {
+  height: 22px !important;
+}
+#chat-screen.is-large #more-menu {
+  height: 96px !important;
+  padding: 14px 8px 13px !important;
+}
+#chat-screen.is-large #more-menu .more-option {
+  height: 24px !important;
+  min-height: 24px !important;
+}
+#chat-screen.is-large #more-menu .more-option-label {
+  font-size: calc(14px + 2pt) !important;
+  line-height: 20px !important;
+}
+#chat-screen.is-large #more-menu .more-divider {
+  top: 48px !important;
+}
+#chat-screen.is-large .accessibility-choice {
+  font-size: calc(14px + 1pt) !important;
+  line-height: 18px !important;
+}
+
+
+/* V10 — retícula geométrica única y explícita.
+   El ancho se calcula respecto al mismo marco raíz que contiene ambas pantallas. */
+:root {
+  --content-gutter: clamp(18px, calc((min(100vw, 480px) - 330px) / 2), 40px);
+  --content-width: calc(min(100vw, 480px) - var(--content-gutter) - var(--content-gutter));
+  --page-gutter: var(--content-gutter);
+}
+
+/* El marco se centra solo en X. Su coordenada Y compensa el pan visual de Safari,
+   de modo que su borde superior permanece visualmente inmóvil al abrir el teclado. */
+html,
+body {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+body {
+  touch-action: pan-x pan-y !important;
+  background: var(--ivory) !important;
+}
+#app.app-shell {
+  position: fixed !important;
+  top: var(--visual-viewport-top, 0px) !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: min(100vw, 480px) !important;
+  max-width: 480px !important;
+  height: var(--app-layout-height, 100%) !important;
+  min-height: 0 !important;
+  max-height: var(--app-layout-height, 100%) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  transform: translateX(-50%) !important;
+  translate: none !important;
+  transition: none !important;
+  animation: none !important;
+  will-change: auto !important;
+  contain: layout paint size;
+}
+#app > .screen {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  overflow: hidden !important;
+  transform: none !important;
+}
+
+/* Filtro de edad: mismos límites físicos que el compositor, sin depender
+   de anchos intrínsecos del SVG ni de las reglas antiguas de la pantalla. */
+#age-screen .age-copy,
+#age-screen #continue-button {
+  position: absolute !important;
+  left: var(--content-gutter) !important;
+  right: auto !important;
+  width: var(--content-width) !important;
+  max-width: none !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  box-sizing: border-box !important;
+}
+#age-screen .age-copy h1,
+#age-screen .age-copy p {
+  display: block !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  box-sizing: border-box !important;
+}
+#age-screen #continue-button {
+  padding: 0 !important;
+}
+#age-screen #continue-button img {
+  display: block !important;
+  width: 100% !important;
+  min-width: 100% !important;
+  max-width: 100% !important;
+  height: 48px !important;
+  margin: 0 !important;
+  object-fit: fill !important;
+}
+
+/* Chat: el compositor utiliza exactamente el mismo ancho calculado que Continuar.
+   El historial conserva su propio scroll interno; cabecera e isotipo no se animan. */
+#chat-screen #composer-form {
+  left: var(--content-gutter) !important;
+  right: auto !important;
+  width: var(--content-width) !important;
+  max-width: none !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  transform: none !important;
+}
+#chat-screen #messages {
+  left: var(--content-gutter) !important;
+  right: var(--content-gutter) !important;
+  width: auto !important;
+}
+#chat-screen #quick-actions,
+#chat-screen #accessibility-trigger {
+  left: var(--content-gutter) !important;
+}
+#chat-screen .chat-isotype {
+  right: var(--content-gutter) !important;
+}
+#age-screen .age-isotype {
+  right: var(--content-gutter) !important;
+}
+
+/* Solo cambia bottom del bloque inferior al abrir el teclado.
+   La cabecera, el isotipo y el fondo no tienen transiciones de movimiento. */
+#chat-screen #composer-form,
+#chat-screen #quick-actions {
+  transition-property: bottom, opacity, height !important;
+}
+#chat-screen .chat-header,
+#chat-screen .header-menu,
+#chat-screen .chat-isotype,
+#age-screen .age-isotype {
+  animation: none !important;
+  transition-property: none !important;
+  transform: none !important;
+  translate: none !important;
+  will-change: auto !important;
+}
+
+
+/* V11 — retícula compartida anclada al marco real de la aplicación.
+   Edad y chat usan los mismos inset izquierdo/derecho; no se calcula el
+   ancho por separado a partir del viewport del navegador. */
+#app.app-shell {
+  --app-frame-width: min(100vw, 480px);
+  --content-gutter: clamp(18px, calc((min(100vw, 480px) - 330px) / 2), 40px);
+  --page-gutter: var(--content-gutter);
+  width: var(--app-frame-width) !important;
+  max-width: var(--app-frame-width) !important;
+  box-sizing: border-box !important;
+}
+
+#age-screen .age-copy,
+#age-screen #continue-button,
+#chat-screen #composer-form {
+  left: var(--content-gutter) !important;
+  right: var(--content-gutter) !important;
+  width: auto !important;
+  max-width: none !important;
+  box-sizing: border-box !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+#age-screen .age-copy h1,
+#age-screen .age-copy p {
+  width: 100% !important;
+  max-width: none !important;
+  box-sizing: border-box !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+#age-screen #continue-button {
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+#age-screen #continue-button img {
+  display: block !important;
+  width: 100% !important;
+  height: 48px !important;
+  max-width: none !important;
+  margin: 0 !important;
+  object-fit: fill !important;
+}
+
+/* El historial es el único scroll vertical de la aplicación. */
+html,
+body {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  -webkit-text-size-adjust: 100%;
+}
+
+#app.app-shell,
+#app > .screen {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+#chat-screen #messages {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+  touch-action: pan-y !important;
+}
+
+/* Evita que una transición larga deje el compositor retrasado respecto
+   al teclado. En estado normal se mantienen las transiciones del prototipo. */
+#chat-screen.keyboard-open #composer-form,
+#chat-screen.keyboard-open #quick-actions {
+  transition: none !important;
+}
+
+#chat-screen .chat-header,
+#chat-screen .header-menu,
+#chat-screen .chat-isotype,
+#age-screen .age-isotype {
+  animation: none !important;
+  transition: none !important;
+  will-change: auto !important;
+}
+
+/* El imagotipo es un SVG vectorial: no aplicar filtros de rasterización. */
+.loading-logo {
+  image-rendering: auto !important;
+  shape-rendering: geometricPrecision;
+}
+
+
+/* ==========================================================================
+   V12 — capa final y autoritativa (gana a V6–V11 por orden e ID).
+   1) Filtro de edad anclado por bottom, con la MISMA caja que el compositor.
+   2) El marco contrarresta el pan del visual viewport (teclado iOS): cabecera,
+      isotipo, botón de accesibilidad y fondo no se mueven; solo el bloque
+      inferior (compositor + acciones rápidas) sube con el teclado.
+   ========================================================================== */
+
+/* Medidas compartidas por filtro de edad y chat. */
+#app.app-shell {
+  --rest-bottom: calc(28px + var(--safe-bottom));
+  --control-height: 48px;
+  --control-radius: 17px 0 17px 0;
+}
+#age-screen { --age-bottom: var(--rest-bottom); }
+
+/* 2) Contrarresta el pan: el marco queda pegado al borde superior visible.
+   El marco se centra con left:50% (V8), así que el eje X conserva -50%. */
+#app.app-shell {
+  top: 0 !important; /* V10 usaba top: var(--visual-viewport-top); se evita sumar el pan dos veces. */
+  transform: translate3d(-50%, var(--visual-pan-y, 0px), 0) !important;
+}
+
+/* 1) Botón Continuar = caja de la barra de escritura (ancho, alto, posición y forma). */
+#age-screen #continue-button {
+  position: absolute !important;
+  top: auto !important;
+  left: var(--content-gutter) !important;
+  right: var(--content-gutter) !important;
+  bottom: var(--age-bottom) !important;
+  width: auto !important;
+  height: var(--control-height) !important;
+  min-height: var(--control-height) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: var(--control-radius) !important;
+  background: var(--gray-3) !important;
+  display: block !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  cursor: pointer;
+}
+#age-screen #continue-button img {
+  position: absolute !important;
+  top: 0 !important;
+  display: block !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: var(--control-height) !important;
+  margin: 0 !important;
+  object-fit: contain !important;
+  pointer-events: none;
+}
+#age-screen #continue-button .continue-text  { left: 0 !important; right: auto !important; }
+#age-screen #continue-button .continue-arrow { right: 0 !important; left: auto !important; }
+
+/* Texto del filtro: ancla inferior sobre el botón (en vez de top absoluto). */
+#age-screen .age-copy {
+  top: auto !important;
+  bottom: calc(var(--age-bottom) + var(--control-height) + clamp(24px, 9vh, 76px)) !important;
+  left: var(--content-gutter) !important;
+  right: var(--content-gutter) !important;
+  width: auto !important;
+}
+
+/* Isotipo, menú y compositor: coordenadas idénticas en ambas pantallas. */
+#age-screen .age-isotype,
+#chat-screen .chat-isotype {
+  top: calc(48px + var(--safe-top)) !important;
+  right: var(--content-gutter) !important;
+  width: 54px !important;
+  height: 54px !important;
+}
+
+/* El logo es vectorial: nada de filtros de rasterización. */
+.loading-logo { image-rendering: auto !important; }
+
+
+/* ==========================================================================
+   V13 — sin pan nativo del teclado: el bloque inferior sube con una
+   transición propia de `bottom` (curva similar a la del teclado de iOS).
+   Si aun así el sistema panea (marco .is-panned), se desactiva para no
+   sumar dos movimientos.
+   ========================================================================== */
+#chat-screen.keyboard-open #composer-form,
+#chat-screen.keyboard-open #quick-actions {
+  transition-property: bottom, opacity, height !important;
+  transition-duration: .3s, .25s, .34s !important;
+  transition-timing-function: cubic-bezier(.22, 1, .36, 1) !important;
+}
+#app.is-panned #chat-screen.keyboard-open #composer-form,
+#app.is-panned #chat-screen.keyboard-open #quick-actions {
+  transition: none !important;
+}
+
+/* Diagnóstico (?debug=1). */
+#debug-viewport {
+  position: fixed; z-index: 99999; left: 6px; top: 6px; margin: 0; padding: 4px 6px;
+  font: 11px/1.3 ui-monospace, Menlo, monospace; color: #fff; background: rgba(0,0,0,.65);
+  border-radius: 6px; pointer-events: none; white-space: pre;
+}
+
+
+/* ==========================================================================
+   V14 — imágenes enviadas: sin nombre de archivo, sin marco, siempre cuadradas
+   (recorte centrado, sin deformar ni dejar vacíos) y con la curvatura de los
+   botones: esquina superior izquierda e inferior derecha.
+   ========================================================================== */
+.message.image-attachment {
+  align-self: flex-end;
+  width: min(200px, 78%);
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  border-radius: 17px 0 17px 0;
+}
+.message.image-attachment img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  object-position: center;
+  border-radius: inherit;
+}
+.chat-screen.is-large .message.image-attachment { width: min(220px, 78%); }
+
+
+/* ==========================================================================
+   V15 — entrada suave del filtro de edad.
+   La pantalla se disuelve sobre el fondo en blanco y sus elementos entran
+   escalonados (usa `translate`, que no choca con los `transform` bloqueados).
+   ========================================================================== */
+#age-screen.is-intro { opacity: 0; }
+#age-screen.is-intro-in {
+  opacity: 1;
+  transition: opacity 1s cubic-bezier(.33, 0, .2, 1);
+}
+#age-screen.is-intro .age-isotype,
+#age-screen.is-intro .age-copy,
+#age-screen.is-intro #continue-button {
+  opacity: 0;
+  translate: 0 12px;
+}
+#age-screen.is-intro .age-isotype { translate: none !important; }
+#age-screen.is-intro-in .age-isotype,
+#age-screen.is-intro-in .age-copy,
+#age-screen.is-intro-in #continue-button {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity .9s cubic-bezier(.33, 0, .2, 1), translate .9s cubic-bezier(.22, 1, .36, 1);
+}
+#age-screen.is-intro-in .age-copy { transition-delay: .18s; }
+#age-screen.is-intro-in #continue-button { transition-delay: .36s; }
+@media (prefers-reduced-motion: reduce) {
+  #age-screen.is-intro, #age-screen.is-intro-in { transition: none; }
+}
