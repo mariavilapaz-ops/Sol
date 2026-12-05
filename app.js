@@ -208,9 +208,9 @@
 
     // El ancho de medida corresponde al estado visual de cada variante.
     // Se mide sin alternar clases para evitar el salto de anchura al pasar de 1 a 2 líneas.
-    const composerWidth = Math.max(120, composer.getBoundingClientRect().width || Math.min(330, window.innerWidth - 36));
-    const compactTextWidth = Math.max(40, composerWidth - (isLarge ? 106 : 94));
-    const expandedTextWidth = Math.max(40, composerWidth - 30);
+    const composerWidth = Math.max(160, composer.getBoundingClientRect().width || Math.min(330, window.innerWidth - 36));
+    const compactTextWidth = Math.max(80, composerWidth - (isLarge ? 106 : 94));
+    const expandedTextWidth = Math.max(80, composerWidth - 30);
     const computed = getComputedStyle(input);
     const compactLines = hasContent ? measureTextLines(compactTextWidth, lineHeight, computed) : 1;
     const needsExpanded = compactLines > 1;
@@ -554,59 +554,287 @@
   }));
   if (document.fonts?.ready) document.fonts.ready.then(() => syncAgeLayout());
 
-  // Responsive viewport: use the actual visible area without guessing keyboard sizes.
-  // Keep the document fixed; only the conversation and composer adjust.
-  const viewport = window.visualViewport;
-  let baselineHeight = Math.max(document.documentElement.clientHeight, window.innerHeight);
-  let viewportFrame = 0;
+  // V11 — bloqueo del documento y coordinación con el visual viewport.
+  // El marco compensa offsetTop únicamente para neutralizar el pan automático
+  // que Safari/iOS puede aplicar al editor. Su altura de referencia no se
+  // reduce con el teclado: solo se actualiza el bottom del bloque inferior.
+  // Diagnóstico opcional: abrir la página con ?debug=1 muestra los valores del viewport.
+  const debugBox = /[?&]debug=1/.test(location.search)
+    ? Object.assign(document.createElement("pre"), { id: "debug-viewport" })
+    : null;
+  if (debugBox) document.body.appendChild(debugBox);
 
-  function syncViewport() {
-    viewportFrame = 0;
-    const focused = document.activeElement === input;
-    const docHeight = document.documentElement.clientHeight || window.innerHeight;
-    const visualHeight = viewport ? viewport.height : window.innerHeight;
-    const visualTop = viewport ? viewport.offsetTop : 0;
-    if (!focused) baselineHeight = Math.max(docHeight, window.innerHeight);
-    const height = Math.max(1, baselineHeight);
-    appShell.style.setProperty("--app-layout-height", `${height}px`);
+  const visualViewport = window.visualViewport;
+  let layoutViewportHeight = 0;
+  let viewportSyncFrame = 0;
 
-    // visualViewport coordinates are relative to the layout viewport.
-    // Keyboard may shrink or pan the viewport; both must be accounted for.
-    const obscured = Math.max(0, height - (visualTop + visualHeight));
-    const keyboardVisible = focused && obscured > 90;
-    screens.chat.classList.toggle("keyboard-open", keyboardVisible);
-    screens.chat.style.setProperty("--composer-bottom", keyboardVisible
-      ? `${Math.ceil(obscured + 12)}px`
-      : "calc(28px + var(--safe-bottom))");
-    // Reflow text after orientation changes and browser UI resizing.
-    updateComposer();
+  function readStableLayoutHeight() {
+    // clientHeight es la referencia del layout viewport; innerHeight puede
+    // reflejar el teclado en algunos navegadores móviles.
+    const docHeight = document.documentElement.clientHeight || 0;
+    const innerHeight = window.innerHeight || 0;
+    return docHeight || innerHeight || appShell.clientHeight || 0;
+  }
+
+  function lockDocumentPosition() {
+    if (window.scrollX !== 0 || window.scrollY !== 0) {
+      window.scrollTo(0, 0);
+    }
+    const root = document.documentElement;
+    const body = document.body;
+    if (root.scrollTop !== 0) root.scrollTop = 0;
+    if (body.scrollTop !== 0) body.scrollTop = 0;
+  }
+
+  function captureLayoutViewport() {
+    if (document.activeElement === input) return;
+    const candidate = readStableLayoutHeight();
+    if (candidate > 0) {
+      layoutViewportHeight = candidate;
+      appShell.style.setProperty("--app-layout-height", `${Math.round(candidate)}px`);
+    }
+  }
+
+  captureLayoutViewport();
+
+  // V15: iOS desplaza toda la página (salto de ~altura del teclado) cuando enfoca un
+  // campo que quedaría TAPADO por el teclado. Si el compositor ya está elevado a
+  // la altura esperada del teclado antes de enfocar, el campo queda visible y
+  // WebKit no necesita revelarlo. La altura se aprende de la medición real
+  // (por tamaño de pantalla) y se adapta a cualquier dispositivo u orientación.
+  const coarsePointer = window.matchMedia("(pointer: coarse)");
+  let preliftUntil = 0;
+  let preliftInset = 0;
+
+  function kbKey() { return `sol-kb:${Math.round(layoutViewportHeight)}x${Math.round(window.innerWidth)}`; }
+  function rememberKeyboard(px) {
+    try { window.localStorage.setItem(kbKey(), String(Math.round(px))); } catch (_) {}
+  }
+  function guessKeyboard() {
+    let stored = 0;
+    try { stored = Number(window.localStorage.getItem(kbKey())) || 0; } catch (_) {}
+    if (stored > 90) return stored;
+    const h = layoutViewportHeight || readStableLayoutHeight();
+    const w = window.innerWidth;
+    const landscape = w > h;
+    // Estimación: teclado ≈ 45 % del alto en vertical, ≈ 52 % en horizontal.
+    return Math.round(Math.min(Math.max(h * (landscape ? 0.52 : 0.45), 220), 460));
+  }
+  function startPrelift() {
+    if (!coarsePointer.matches || !visualViewport) return;
+    preliftInset = guessKeyboard();
+    preliftUntil = performance.now() + 900;
+    screens.chat.classList.add("keyboard-open");
+    screens.chat.style.setProperty("--composer-bottom", `${preliftInset + 12}px`);
+    window.setTimeout(queueViewportSync, 950);
+  }
+
+  function syncMobileViewport() {
+    const visualHeight = visualViewport?.height ?? window.innerHeight;
+    // V14: NO se recorta a 0. Al abrir/cerrar el teclado iOS desplaza el visual
+    // viewport por ENCIMA del layout viewport (offsetTop negativo, hasta -altura
+    // del teclado) y la página entera cae y vuelve a subir. Con el valor real,
+    // el marco lo contrarresta con translateY(offsetTop) y no se mueve.
+    const rawTop = visualViewport?.offsetTop ?? 0;
+    const visualTop = Math.round(rawTop * 2) / 2;
+    const editorFocused = document.activeElement === input;
+
+    if (!layoutViewportHeight) {
+      layoutViewportHeight = readStableLayoutHeight();
+    }
+
+    // Safari desplaza el visual viewport para mantener el caret visible.
+    // Compensamos ese offset en el marco raíz para que cabecera/fondo conserven
+    // la misma coordenada visual. No se anima ni se altera su altura.
+    appShell.style.setProperty(
+      "--visual-viewport-top",
+      `${Math.round(visualTop)}px`
+    );
+    // V12: el CSS contrarresta el pan de iOS con esta variable (ver styles.css).
+    appShell.style.setProperty("--visual-pan-y", `${visualTop}px`);
+    appShell.classList.toggle("is-panned", Math.abs(visualTop) > 1);
+    if (debugBox) {
+      debugBox.textContent =
+        `vv.top ${rawTop.toFixed(1)}  vv.h ${visualHeight.toFixed(1)}\n` +
+        `inner ${window.innerHeight}  layout ${layoutViewportHeight}\n` +
+        `scrollY ${window.scrollY}  kb ${Math.max(0, layoutViewportHeight - visualHeight).toFixed(1)}\n` +
+        `prelift ${performance.now() < preliftUntil ? preliftInset : "-"}  guess ${guessKeyboard()}`;
+    }
+    appShell.style.setProperty(
+      "--app-layout-height",
+      `${Math.round(layoutViewportHeight)}px`
+    );
+
+    // Como el marco raíz ya compensa offsetTop para permanecer fijo
+    // respecto al borde visible superior, el inset inferior se calcula
+    // únicamente con la diferencia entre la altura estable y la visual.
+    const keyboardInset = Math.max(
+      0,
+      layoutViewportHeight - visualHeight
+    );
+    const keyboardOpen = editorFocused && keyboardInset > 90;
+    const holdPrelift = editorFocused && !keyboardOpen && performance.now() < preliftUntil;
+
+    screens.chat.classList.toggle("keyboard-open", keyboardOpen || holdPrelift);
+
+    if (keyboardOpen) {
+      // El composer y las acciones rápidas comparten esta variable bottom.
+      // El margen de 12 px es la separación visual respecto al teclado.
+      screens.chat.style.setProperty(
+        "--composer-bottom",
+        `${Math.round(keyboardInset + 12)}px`
+      );
+      if (keyboardInset > 150) rememberKeyboard(keyboardInset);
+    } else if (holdPrelift) {
+      screens.chat.style.setProperty("--composer-bottom", `${preliftInset + 12}px`);
+    } else {
+      screens.chat.style.setProperty(
+        "--composer-bottom",
+        "calc(28px + var(--safe-bottom))"
+      );
+    }
+
+    lockDocumentPosition();
   }
 
   function queueViewportSync() {
-    if (viewportFrame) cancelAnimationFrame(viewportFrame);
-    viewportFrame = requestAnimationFrame(syncViewport);
+    lockDocumentPosition();
+    if (viewportSyncFrame) cancelAnimationFrame(viewportSyncFrame);
+    viewportSyncFrame = requestAnimationFrame(() => {
+      viewportSyncFrame = 0;
+      syncMobileViewport();
+    });
+  }
+
+  // V12: iOS anima el pan del visual viewport sin emitir un evento por frame.
+  // Durante la animación del teclado se sincroniza en cada frame para que la
+  // compensación (cabecera, isotipo, fondo) no quede ni un frame atrasada.
+  let trackUntil = 0;
+  let trackFrame = 0;
+  function trackViewport(ms = 900) {
+    trackUntil = performance.now() + ms;
+    if (trackFrame) return;
+    const step = () => {
+      syncMobileViewport();
+      if (performance.now() < trackUntil) trackFrame = requestAnimationFrame(step);
+      else trackFrame = 0;
+    };
+    trackFrame = requestAnimationFrame(step);
   }
 
   input.addEventListener("focus", () => {
+    trackViewport();
+    lockDocumentPosition();
+    // Dos pasadas cubren el primer reajuste de Safari tras mostrar el teclado.
     queueViewportSync();
-    setTimeout(queueViewportSync, 100);
-    setTimeout(queueViewportSync, 350);
+    requestAnimationFrame(queueViewportSync);
   });
+
   input.addEventListener("blur", () => {
+    preliftUntil = 0;
+    screens.chat.classList.remove("keyboard-open");
+    trackViewport();
     queueViewportSync();
-    setTimeout(queueViewportSync, 300);
   });
-  if (viewport) {
-    viewport.addEventListener("resize", queueViewportSync, { passive: true });
-    viewport.addEventListener("scroll", queueViewportSync, { passive: true });
+
+  if (visualViewport) {
+    const onVisualChange = () => { trackViewport(700); queueViewportSync(); };
+    visualViewport.addEventListener("resize", onVisualChange, { passive: true });
+    visualViewport.addEventListener("scroll", onVisualChange, { passive: true });
   }
-  window.addEventListener("resize", queueViewportSync, { passive: true });
-  window.addEventListener("orientationchange", () => {
-    input.blur();
-    setTimeout(queueViewportSync, 250);
-    setTimeout(queueViewportSync, 600);
+
+  window.addEventListener("scroll", lockDocumentPosition, {
+    passive: true,
+    capture: true
+  });
+  document.addEventListener("scroll", lockDocumentPosition, {
+    passive: true,
+    capture: true
+  });
+
+  window.addEventListener("resize", () => {
+    if (document.activeElement !== input) captureLayoutViewport();
+    queueViewportSync();
   }, { passive: true });
+
+  window.addEventListener("orientationchange", () => {
+    window.setTimeout(() => {
+      if (document.activeElement !== input) captureLayoutViewport();
+      lockDocumentPosition();
+      queueViewportSync();
+    }, 250);
+  }, { passive: true });
+
   queueViewportSync();
+
+
+  // V13 — foco del editor SIN el scroll/pan nativo de iOS.
+  // Safari sube el visual viewport (y todo el marco) cuando enfoca un campo que
+  // quedaría tapado por el teclado, y avisa a JS tarde, por lo que no se puede
+  // compensar a tiempo. Aquí el toque se captura, y el foco se da por código con
+  // preventScroll para que WebKit no desplace la página. La subida del compositor
+  // la hace la transición de `bottom` (ver styles.css), no el pan del sistema.
+  let tapStart = null;
+
+  function placeCaretAt(x, y) {
+    let range = null;
+    if (document.caretRangeFromPoint) {
+      range = document.caretRangeFromPoint(x, y);
+    } else if (document.caretPositionFromPoint) {
+      const pos = document.caretPositionFromPoint(x, y);
+      if (pos) {
+        range = document.createRange();
+        range.setStart(pos.offsetNode, pos.offset);
+        range.collapse(true);
+      }
+    }
+    const selection = window.getSelection();
+    if (!selection) return;
+    if (!range || !input.contains(range.startContainer)) {
+      range = document.createRange();
+      range.selectNodeContents(input);
+      range.collapse(false);
+    }
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  function focusEditorWithoutScroll(x, y) {
+    startPrelift();
+    input.focus({ preventScroll: true });
+    placeCaretAt(x, y);
+    lockDocumentPosition();
+  }
+
+  input.addEventListener("touchstart", event => {
+    if (document.activeElement === input || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    tapStart = { x: touch.clientX, y: touch.clientY };
+    event.preventDefault(); // evita el foco nativo (el que provoca el pan)
+  }, { passive: false });
+
+  input.addEventListener("touchend", event => {
+    if (!tapStart) return;
+    const touch = event.changedTouches[0];
+    const { x, y } = tapStart;
+    tapStart = null;
+    if (Math.hypot(touch.clientX - x, touch.clientY - y) > 10) return;
+    event.preventDefault();
+    focusEditorWithoutScroll(touch.clientX, touch.clientY);
+  }, { passive: false });
+
+  input.addEventListener("touchcancel", () => { tapStart = null; });
+
+  // El documento no se desplaza: el historial es el único scroll vertical.
+  // El editor queda libre para selección de texto, caret y corrección nativa.
+  document.addEventListener("touchmove", event => {
+    const target = event.target;
+    const inMessages = target instanceof Element && target.closest("#messages");
+    const inEditor = target instanceof Element && target.closest(".composer-editor");
+    if (!inMessages && !inEditor) event.preventDefault();
+  }, { passive: false, capture: true });
+
+  syncMobileViewport();
 
   runIntroSequence();
 })();
