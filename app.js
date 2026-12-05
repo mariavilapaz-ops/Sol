@@ -1,6 +1,12 @@
 (() => {
   "use strict";
 
+  // El Worker mantiene la API Key fuera del frontend.
+  const GEMINI_WORKER_URL = "https://sol-gemini-api.mariavilapaz.workers.dev/chat";
+  const MAX_IMAGE_FILE_BYTES = 7 * 1024 * 1024;
+  let pendingImage = null;
+  let conversationContents = [];
+
   const $ = (selector, root = document) => root.querySelector(selector);
   const screens = {
     loadOne: $("#loading-one"),
@@ -241,7 +247,7 @@
     screens.chat.style.setProperty("--composer-height", `${composerHeight}px`);
     composer.style.setProperty("--composer-height", `${composerHeight}px`);
     screens.chat.style.setProperty("--more-menu-left", "var(--chat-gutter)");
-    sendButton.disabled = input.value.trim().length === 0;
+    sendButton.disabled = input.value.trim().length === 0 && !pendingImage;
   }
 
   function escapeHTML(value) {
@@ -268,6 +274,13 @@
 
   function addImageAttachment(file) {
     if (!file || !file.type.startsWith("image/")) return;
+
+    if (file.size > MAX_IMAGE_FILE_BYTES) {
+      addMessage("La fotografía es demasiado pesada. Selecciona una imagen de menos de 7 MB.", "assistant");
+      return;
+    }
+
+    pendingImage = file;
     hideQuickActions();
     const shouldFollow = nearBottom(messages, 120);
     const article = document.createElement("article");
@@ -275,11 +288,12 @@
     const image = document.createElement("img");
     const objectUrl = URL.createObjectURL(file);
     image.src = objectUrl;
-    image.alt = "Imagen adjunta";
+    image.alt = "Fotografía adjunta para analizar";
     image.decoding = "async";
     image.onload = () => URL.revokeObjectURL(objectUrl);
     article.appendChild(image);
     messageStack.appendChild(article);
+    sendButton.disabled = false;
     if (shouldFollow) scrollToLatest(true);
   }
 
@@ -288,56 +302,115 @@
   }
 
   function scrollToLatest(force = false) {
-    // El padding superior del contenedor messages reserva el respiro bajo el
-    // isotipo también cuando el historial vuelve al inicio. El scroll al final
-    // mantiene el comportamiento actual al enviar o recibir mensajes.
-    // El scroll manual nunca se modifica por sí solo. Esta función solo se
-    // invoca desde acciones que agregan contenido; force=true lleva siempre
-    // la conversación al mensaje recién incorporado, aunque el usuario
-    // estuviera leyendo mensajes anteriores.
     const shouldFollow = force || nearBottom(messages);
     if (!shouldFollow) return;
-
     const behavior = reducedMotion ? "auto" : "smooth";
     requestAnimationFrame(() => {
       messages.scrollTo({ top: messages.scrollHeight, behavior });
     });
   }
 
-  function simulatedReply(userText) {
-    const lower = userText.toLocaleLowerCase("es");
-    if (lower.includes("presupuesto")) return "¡Claro! Podemos encontrar una opción que se ajuste a lo que quieres invertir. Para orientarte mejor, dime aproximadamente cuánto tienes pensado gastar.";
-    if (lower.includes("ocasión") || lower.includes("ocasion")) return "¡Qué lindo momento! Para recomendarte un vino adecuado, cuéntame qué ocasión estás celebrando y si será una comida, una reunión o un regalo.";
-    if (lower.includes("maridaje") || lower.includes("paella") || lower.includes("comida")) return "Para acompañar una paella, una opción interesante es **Campos de Solana Trivarietal Blanco**. Su perfil fresco puede acompañar bien los sabores del plato. También podemos explorar otras alternativas según tus preferencias.";
-    return "¡Con gusto te ayudo! Para recomendarte el vino ideal, cuéntame un poco más sobre la ocasión, la comida que acompañará o el tipo de vino que prefieres.";
+  function fileToInlineData(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = String(reader.result || "");
+        const comma = result.indexOf(",");
+        if (comma < 0) return reject(new Error("No pude preparar la fotografía."));
+        resolve({
+          mimeType: file.type || "image/jpeg",
+          data: result.slice(comma + 1)
+        });
+      };
+      reader.onerror = () => reject(new Error("No pude leer la fotografía. Inténtalo nuevamente."));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function trimConversation() {
+    if (conversationContents.length > 12) {
+      conversationContents = conversationContents.slice(-12);
+      // Gemini espera que el historial empiece por un mensaje del usuario.
+      while (conversationContents.length && conversationContents[0].role !== "user") {
+        conversationContents.shift();
+      }
+    }
+  }
+
+  async function requestGemini(contents) {
+    let response;
+    try {
+      response = await fetch(GEMINI_WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents })
+      });
+    } catch (_) {
+      throw new Error("No pude conectar con Sol. Revisa tu conexión e inténtalo nuevamente.");
+    }
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.error || `No pude completar la solicitud (HTTP ${response.status}).`);
+    }
+    if (typeof data.reply !== "string" || !data.reply.trim()) {
+      throw new Error("Gemini no devolvió una respuesta. Inténtalo nuevamente.");
+    }
+    return data.reply.trim();
   }
 
   let sending = false;
   async function sendMessage(text = input.value.trim(), dismissKeyboard = false) {
-    const value = text.trim();
-    if (!value || sending) return;
+    const typedText = String(text || "").trim();
+    if ((!typedText && !pendingImage) || sending) return;
     sending = true;
-    // Cualquier vía de envío (botón o tecla Enter) cierra el teclado nativo
-    // retirando el foco. VisualViewport acompaña la animación de cierre.
+
     input.blur();
     closeMoreMenu();
     hideQuickActions();
-    addMessage(value, "user");
+
+    const promptText = typedText || "Analiza esta fotografía y dime qué puedes observar.";
+    addMessage(promptText, "user");
     input.value = "";
-    updateComposer();
     input.placeholder = "Preguntar a Sol";
-
-    // El envío siempre lleva al mensaje nuevo, incluso si el historial estaba
-    // desplazado hacia arriba. No depende de la posición previa del scroll.
-    scrollToLatest(true);
+    updateComposer();
     sendButton.disabled = true;
-    await sleep(520);
-
-    addMessage(simulatedReply(value), "assistant");
-    // Se vuelve a calcular el destino cuando aparece la respuesta de Sol para
-    // mantener visible la interacción completa sobre el composer.
     scrollToLatest(true);
-    sending = false;
+
+    let userParts = [{ text: promptText }];
+    try {
+      if (pendingImage) {
+        // Se conserva solo la imagen más reciente en el contexto para respetar
+        // el límite de una imagen que aplica el Worker.
+        conversationContents = conversationContents.map(item => ({
+          ...item,
+          parts: item.parts.filter(part => !part.inlineData)
+        }));
+        const inlineData = await fileToInlineData(pendingImage);
+        userParts.push({ inlineData });
+        pendingImage = null;
+      }
+
+      conversationContents.push({ role: "user", parts: userParts });
+      trimConversation();
+      const reply = await requestGemini(conversationContents);
+      conversationContents.push({ role: "model", parts: [{ text: reply }] });
+      trimConversation();
+      addMessage(reply, "assistant");
+      scrollToLatest(true);
+    } catch (error) {
+      // Se elimina el turno fallido del contexto para no dejar roles desordenados.
+      const last = conversationContents[conversationContents.length - 1];
+      if (last?.role === "user" && last.parts?.[0]?.text === promptText) {
+        conversationContents.pop();
+      }
+      addMessage(error?.message || "Ocurrió un error al consultar a Gemini.", "assistant");
+      // Si falló la lectura/envío, se permite volver a seleccionar la fotografía.
+    } finally {
+      sending = false;
+      updateComposer();
+      sendButton.disabled = input.value.trim().length === 0 && !pendingImage;
+    }
   }
 
   let accessibilityCloseTimer = 0;
