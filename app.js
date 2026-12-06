@@ -270,13 +270,65 @@
     return article;
   }
 
-  function addImageAttachment(file) {
-    if (!file || !(file.type.startsWith("image/") || /\\.(jpe?g|png|webp|heic|heif)$/i.test(file.name || ""))) return;
+  async function addImageAttachment(file) {
+    if (!file) return;
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      addMessage("Por ahora puedo analizar imágenes JPG, PNG o WEBP. ¿Puedes compartirla en uno de esos formatos?", "assistant");
+      return;
+    }
+    if (file.size > 12 * 1024 * 1024) {
+      addMessage("La imagen es demasiado pesada. Prueba con una fotografía más pequeña.", "assistant");
+      return;
+    }
     hideQuickActions();
-    addMessage("¡Gracias por compartirla! Por ahora, todavía no puedo analizar imágenes, pero seguimos descubriendo juntos. Cuéntame qué necesitas saber y con gusto te ayudo.", "assistant");
+    if (sending) return;
+    sending = true;
+    input.blur();
+    closeMoreMenu();
+    addMessage("📷 Fotografía adjunta", "user");
+    sendButton.disabled = true;
     scrollToLatest(true);
+    try {
+      const bitmap = await createImageBitmap(file);
+      const maxSide = 1280;
+      const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext("2d", { alpha: false });
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close?.();
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.78));
+      if (!blob) throw new Error("No pude preparar la fotografía. Inténtalo nuevamente.");
+      if (blob.size > 1200 * 1024) throw new Error("La fotografía sigue siendo demasiado pesada. Prueba con otra imagen.");
+      const base64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1]);
+        reader.onerror = () => reject(new Error("No pude leer la fotografía."));
+        reader.readAsDataURL(blob);
+      });
+      const userTurn = { role: "user", parts: [
+        { text: "Analiza esta fotografía únicamente para identificar o leer información relacionada con vinos de Campos de Solana. Si no está relacionada con esos productos, indícalo amablemente y no hagas un análisis general." },
+        { inlineData: { mimeType: "image/jpeg", data: base64 } }
+      ] };
+      conversationContents.push(userTurn);
+      trimConversation();
+      const reply = await requestGemini(conversationContents);
+      conversationContents.push({ role: "model", parts: [{ text: reply }] });
+      trimConversation();
+      addMessage(reply, "assistant");
+      scrollToLatest(true);
+    } catch (error) {
+      const last = conversationContents[conversationContents.length - 1];
+      if (last?.role === "user" && last.parts?.some(part => part.inlineData)) conversationContents.pop();
+      addMessage(error?.message || "No pude analizar la fotografía. Inténtalo nuevamente.", "assistant");
+    } finally {
+      sending = false;
+      updateComposer();
+      sendButton.disabled = input.value.trim().length === 0;
+    }
   }
-
   function nearBottom(element, threshold = 90) {
     return element.scrollHeight - element.scrollTop - element.clientHeight < threshold;
   }
