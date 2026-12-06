@@ -286,7 +286,18 @@
     sending = true;
     input.blur();
     closeMoreMenu();
-    addMessage("📷 Fotografía adjunta", "user");
+    // Mostrar la fotografía real en el chat, conservando el cuadro cuadrado
+    // definido en styles.css (.message.image-attachment). La imagen se procesa
+    // visualmente en el navegador y se envía a Gemini como antes.
+    const imageMessage = document.createElement("article");
+    imageMessage.className = "message image-attachment user-message";
+    const imagePreview = document.createElement("img");
+    imagePreview.alt = "Fotografía adjunta";
+    imagePreview.src = URL.createObjectURL(file);
+    imagePreview.addEventListener("load", () => URL.revokeObjectURL(imagePreview.src), { once: true });
+    imageMessage.appendChild(imagePreview);
+    if (!reducedMotion) imageMessage.classList.add("is-entering");
+    messageStack.appendChild(imageMessage);
     sendButton.disabled = true;
     scrollToLatest(true);
     try {
