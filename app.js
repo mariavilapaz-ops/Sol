@@ -290,7 +290,7 @@
     // definido en styles.css (.message.image-attachment). La imagen se procesa
     // visualmente en el navegador y se envía a Gemini como antes.
     const imageMessage = document.createElement("article");
-    imageMessage.className = "message image-attachment user-message";
+    imageMessage.className = "message image-attachment";
     const imagePreview = document.createElement("img");
     imagePreview.alt = "Fotografía adjunta";
     imagePreview.src = URL.createObjectURL(file);
